@@ -1,12 +1,14 @@
 <div align="center">
 
+<img src="docs/logo.svg" width="88" alt="Sheets Tab Folders logo">
+
 # Google Sheets Tab Folders
 
 **Menos pestañas. Más organización.**
 
 Una extensión de navegador que añade carpetas desplegables a Google Sheets para organizar, encontrar y navegar entre hojas de cálculo sin modificar sus datos.
 
-![Versión](https://img.shields.io/badge/versión-1.1.0-1a73e8)
+![Versión](https://img.shields.io/badge/versión-1.4.0-1a73e8)
 ![Manifest](https://img.shields.io/badge/Manifest-V3-34a853)
 ![Chrome](https://img.shields.io/badge/Chrome-Extensión-4285f4)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES6%2B-f7df1e)
@@ -86,7 +88,7 @@ Las asignaciones personalizadas tienen prioridad sobre la agrupación automátic
 - **Flecha:** contrae o expande la barra de carpetas.
 - **Escape:** cierra los paneles y diálogos de la extensión.
 
-### 5. Orden manual y subcarpetas (v1.1.0)
+### 5. Orden manual y subcarpetas (v1.4.0)
 
 - **Reordenar:** arrastra una carpeta hacia el borde izquierdo o derecho de otra carpeta en la barra. Una línea azul indica la posición de destino. Dentro del menú, utiliza el borde superior o inferior de una subcarpeta.
 - **Anidar:** arrastra una carpeta al centro de otra; el contorno azul discontinuo indica que se convertirá en su subcarpeta. Pulsa la carpeta superior para desplegar sus subcarpetas.
@@ -109,6 +111,36 @@ Ejemplo:
 Crea primero una carpeta personalizada llamada **2026** (puede estar vacía) y arrastra los meses a su centro. Los contadores de una carpeta superior incluyen las hojas de sus subcarpetas, sin duplicar nombres. El orden, la jerarquía y el candado se guardan localmente por documento. La extensión impide crear dependencias circulares entre carpetas.
 
 El candado protege únicamente la organización de la extensión, no los datos ni los permisos de edición de Google Sheets.
+
+## Productividad y automatización (v1.4.0)
+
+| Función | Cómo utilizarla |
+| --- | --- |
+| Búsqueda global | Pulsa la lupa o `Ctrl/⌘ + Alt + F`. Busca por nombre, fecha o ruta de carpetas; Enter abre el primer resultado. |
+| Búsqueda en carpeta | Escribe en el campo que aparece al abrir una carpeta para buscar en sus hojas y subcarpetas. |
+| Favoritos | Pulsa la estrella junto a una hoja en los resultados; consulta tus favoritos desde la estrella de la barra. |
+| Recientes | El icono de historial muestra hasta 40 hojas visitadas, ordenadas por uso reciente. |
+| Carpetas anuales | Activa la opción en Configuración para crear carpetas por año y agrupar meses no organizados manualmente. Se conservan las decisiones manuales previas. |
+| Selección múltiple | Abre Organizar, marca carpetas u hojas y elige su destino. Puedes devolverlas a la barra principal. |
+| Deshacer y rehacer | En Organizar, recupera hasta 20 cambios de organización guardados localmente. No deshace cambios en las celdas. |
+| Reglas | En Configuración, crea reglas por texto contenido, prefijo, sufijo o coincidencia exacta y elige una carpeta personalizada. Se aplican antes de la agrupación por fecha, después de las asignaciones manuales. |
+| Copias JSON | Exporta e importa tu organización, favoritos, apariencia e idioma. Confirma antes de reemplazar la organización. |
+| Chrome Sync | Guarda o restaura voluntariamente una copia de preferencias del documento mediante la cuenta del navegador. No hay sincronización continua; si la copia supera el límite de almacenamiento, utiliza JSON. |
+| Apariencia e idioma | Selecciona modo claro, oscuro o sistema, y español, inglés o portugués. Los nombres de las hojas y carpetas personalizadas no se traducen. |
+
+Los controles se mantienen en la barra inferior y el menú de cada carpeta continúa abriéndose sobre su botón. El candado protege la organización, incluidos los cambios por lotes, las reglas, la restauración y la edición de favoritos; sigue siendo posible navegar, buscar y exportar una copia.
+
+### Identidad de las hojas y privacidad
+
+Cuando Google Sheets expone un identificador inequívoco de hoja en su interfaz, la extensión intenta conservar las referencias de organización y favoritos al renombrarla. Si no existe ese identificador accesible, se conserva el mecanismo basado en nombres. No se solicita acceso adicional a APIs de Google.
+
+El almacenamiento local es el comportamiento predeterminado. La copia opcional de Chrome Sync incluye nombres de hojas y carpetas y preferencias de organización, pero no valores de celdas. Exportar un JSON también puede revelar esos nombres; mantenlo privado si son sensibles. No se añaden permisos de navegador.
+
+### Pruebas y preparación para distribución
+
+- Ejecuta `node --test tests/model.test.cjs` con Node.js 18+ para probar la lógica de agrupación, orden, anidamiento, reglas, búsqueda, historial, importación y bloqueo.
+- El repositorio incluye una [página de presentación](docs/index.html) y un logotipo vectorial original.
+- Consulta [la lista de comprobación](docs/RELEASE.md) antes de distribuir la extensión. La revisión manual en Google Sheets y la publicación en Chrome Web Store todavía están pendientes.
 
 ## Instalación
 
@@ -142,9 +174,9 @@ La extensión está diseñada para funcionar localmente en el navegador.
 | `storage` | Guardar las preferencias de organización mediante `chrome.storage.local`. |
 | `https://docs.google.com/spreadsheets/*` | Ejecutar el código y aplicar los estilos exclusivamente en las páginas de Google Sheets que coinciden con este patrón. |
 
-El código de la versión 1.1.0 inspecciona los nombres de las pestañas, el identificador del documento y su estado de selección. No lee los valores de las celdas para realizar la agrupación, no incluye llamadas de red propias ni utiliza servicios externos para almacenar la configuración. No requiere una cuenta adicional ni credenciales de la API de Google.
+El código de la versión 1.4.0 inspecciona los nombres de las pestañas, el identificador del documento y su estado de selección. No lee los valores de las celdas para realizar la agrupación ni incluye llamadas de red propias. Las preferencias se guardan localmente salvo que el usuario solicite una copia en Chrome Sync. No requiere una cuenta adicional ni credenciales de la API de Google.
 
-El orden manual, las relaciones entre carpetas y el bloqueo se almacenan junto con las demás preferencias. La configuración queda en el perfil local del navegador, separada por identificador de documento. No se sincroniza automáticamente con otros usuarios, dispositivos ni colaboradores del archivo.
+El orden manual, las relaciones entre carpetas y el bloqueo se almacenan junto con las demás preferencias. La configuración queda en el perfil local del navegador, separada por identificador de documento. No se sincroniza automáticamente con colaboradores. Puedes exportar JSON o guardar y restaurar manualmente una copia mediante Chrome Sync.
 
 ## Arquitectura técnica
 
@@ -163,11 +195,11 @@ sheets-tab-folders/
 
 ## Compatibilidad y limitaciones
 
-- Diseñada para Google Sheets en navegador de escritorio con soporte de extensiones Manifest V3. No se ha documentado una prueba de compatibilidad con Firefox, Safari ni la aplicación móvil.
+- Diseñada para Google Sheets en navegador de escritorio con soporte de extensiones Manifest V3. No se ha documentado una prueba de compatibilidad con Firefox, Safari ni la aplicación móvil; tampoco se ha completado todavía la prueba visual de v1.4.0.
 - Depende de las clases y estructura interna de la interfaz de Google Sheets. Un cambio de Google puede requerir actualizar la extensión.
 - El menú contextual reconoce opciones nativas en español e inglés.
 - Las fechas se reconocen por el nombre de la hoja, no por su contenido. La validación comprueba rangos básicos, pero no verifica todos los días válidos de cada mes.
-- Las asignaciones manuales se guardan por nombre de pestaña, por lo que renombrar una hoja puede requerir volver a asignarla. Una hoja con fecha conserva su agrupación mensual automática salvo asignación a una carpeta personalizada.
+- Las asignaciones manuales utilizan nombres con migración cuando se detecta un identificador estable de la hoja; renombrar una hoja sin ese identificador puede requerir reasignarla. Las asignaciones manuales y reglas tienen prioridad sobre la agrupación mensual.
 - La agrupación y ocultación son locales y visuales; no equivalen a cambiar permisos ni a ocultar una hoja para otros colaboradores.
 
 ## Soporte y contribuciones
