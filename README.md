@@ -6,7 +6,7 @@
 
 Una extensión de navegador que añade carpetas desplegables a Google Sheets para organizar, encontrar y navegar entre hojas de cálculo sin modificar sus datos.
 
-![Versión](https://img.shields.io/badge/versión-1.0.0-1a73e8)
+![Versión](https://img.shields.io/badge/versión-1.1.0-1a73e8)
 ![Manifest](https://img.shields.io/badge/Manifest-V3-34a853)
 ![Chrome](https://img.shields.io/badge/Chrome-Extensión-4285f4)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES6%2B-f7df1e)
@@ -37,6 +37,9 @@ La agrupación es visual: no crea nuevas hojas, no cambia sus nombres ni mueve s
 | ↔️ Barra plegable | Contrae la barra de carpetas y vuelve a expandirla cuando la necesites. |
 | 💾 Preferencias locales | Conserva los grupos personalizados, colores, nombres y preferencias de visualización por documento. |
 | 🔄 Actualización automática | Detecta cambios en las pestañas visibles y en la hoja activa para actualizar la interfaz. |
+| ↔️ Orden manual | Arrastra las carpetas a los bordes de otras para cambiar su posición. |
+| 🗂️ Subcarpetas | Anida carpetas automáticas o personalizadas en otras carpetas, con varios niveles de jerarquía. |
+| 🔒 Bloqueo de organización | Impide arrastrar, crear, editar, eliminar o reasignar carpetas mientras está activado. |
 
 ## Cómo funciona
 
@@ -83,6 +86,30 @@ Las asignaciones personalizadas tienen prioridad sobre la agrupación automátic
 - **Flecha:** contrae o expande la barra de carpetas.
 - **Escape:** cierra los paneles y diálogos de la extensión.
 
+### 5. Orden manual y subcarpetas (v1.1.0)
+
+- **Reordenar:** arrastra una carpeta hacia el borde izquierdo o derecho de otra carpeta en la barra. Una línea azul indica la posición de destino. Dentro del menú, utiliza el borde superior o inferior de una subcarpeta.
+- **Anidar:** arrastra una carpeta al centro de otra; el contorno azul discontinuo indica que se convertirá en su subcarpeta. Pulsa la carpeta superior para desplegar sus subcarpetas.
+- **Mover sin arrastrar:** abre el editor de una carpeta y utiliza **Ubicación de la carpeta** para elegir su carpeta superior o devolverla a la barra principal.
+- **Bloquear:** pulsa el candado situado junto a los controles de la derecha. Con el candado cerrado puedes seguir navegando, pero no modificar la organización de carpetas. Pulsa de nuevo para desbloquear.
+- **Eliminar un contenedor:** sus subcarpetas pasan al nivel inmediatamente superior; no se eliminan hojas de Google Sheets.
+
+Ejemplo:
+
+```text
+📁 2026
+├── 📁 OCTUBRE 2026
+│   └── 01/10/2026
+├── 📁 NOVIEMBRE 2026
+│   └── 03/11/2026
+└── 📁 DICIEMBRE 2026
+    └── 17/12/2026
+```
+
+Crea primero una carpeta personalizada llamada **2026** (puede estar vacía) y arrastra los meses a su centro. Los contadores de una carpeta superior incluyen las hojas de sus subcarpetas, sin duplicar nombres. El orden, la jerarquía y el candado se guardan localmente por documento. La extensión impide crear dependencias circulares entre carpetas.
+
+El candado protege únicamente la organización de la extensión, no los datos ni los permisos de edición de Google Sheets.
+
 ## Instalación
 
 La versión actual se distribuye como código fuente para instalarla en modo desarrollador. No es necesario compilar el proyecto ni instalar dependencias.
@@ -115,9 +142,9 @@ La extensión está diseñada para funcionar localmente en el navegador.
 | `storage` | Guardar las preferencias de organización mediante `chrome.storage.local`. |
 | `https://docs.google.com/spreadsheets/*` | Ejecutar el código y aplicar los estilos exclusivamente en las páginas de Google Sheets que coinciden con este patrón. |
 
-El código de la versión 1.0.0 inspecciona los nombres de las pestañas, el identificador del documento y su estado de selección. No lee los valores de las celdas para realizar la agrupación, no incluye llamadas de red propias ni utiliza servicios externos para almacenar la configuración. No requiere una cuenta adicional ni credenciales de la API de Google.
+El código de la versión 1.1.0 inspecciona los nombres de las pestañas, el identificador del documento y su estado de selección. No lee los valores de las celdas para realizar la agrupación, no incluye llamadas de red propias ni utiliza servicios externos para almacenar la configuración. No requiere una cuenta adicional ni credenciales de la API de Google.
 
-La configuración queda en el perfil local del navegador, separada por identificador de documento. No se sincroniza automáticamente con otros usuarios, dispositivos ni colaboradores del archivo.
+El orden manual, las relaciones entre carpetas y el bloqueo se almacenan junto con las demás preferencias. La configuración queda en el perfil local del navegador, separada por identificador de documento. No se sincroniza automáticamente con otros usuarios, dispositivos ni colaboradores del archivo.
 
 ## Arquitectura técnica
 
