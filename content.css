@@ -1,0 +1,714 @@
+/* ==========================================================================
+   AJUSTE NO INVASIVO DEL CONTENEDOR NATIVO DE GOOGLE SHEETS
+   ========================================================================== */
+
+body.gsf-bar-expanded .grid-bottom-bar {
+  margin-bottom: 48px !important;
+}
+
+.gsf-native-hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   BARRA INFERIOR DE CARPETAS
+   ========================================================================== */
+
+#gsf-bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 48px;
+  background-color: #ffffff;
+  border-top: 1px solid #dadce0;
+  box-shadow: 0 -1px 4px rgba(60, 64, 67, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  gap: 8px;
+  z-index: 9998;
+  font-family: "Roboto", "Google Sans", Arial, sans-serif;
+  box-sizing: border-box;
+  user-select: none;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+#gsf-bottom-bar.gsf-collapsed {
+  left: auto;
+  right: 14px;
+  bottom: 8px;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.gsf-expand-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #dadce0;
+  background-color: #ffffff;
+  color: #202124;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(60, 64, 67, 0.18);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gsf-expand-fab:hover {
+  background-color: #f8f9fa;
+  box-shadow: 0 3px 8px rgba(60, 64, 67, 0.24);
+}
+
+.gsf-expand-fab svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ==========================================================================
+   ÁREA DESPLAZABLE: SECCIÓN PRINCIPAL FIJA + CARPETAS
+   ========================================================================== */
+
+.gsf-scroll-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #dadce0 transparent;
+  padding: 4px 0;
+}
+
+.gsf-scroll-area::-webkit-scrollbar {
+  height: 4px;
+}
+
+.gsf-scroll-area::-webkit-scrollbar-thumb {
+  background: #dadce0;
+  border-radius: 4px;
+}
+
+.gsf-fixed-section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.gsf-fixed-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #e0e3e7;
+  background-color: #f8f9fa;
+  color: #3c4043;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.gsf-fixed-tab:hover {
+  background-color: #eef3fd;
+  border-color: #d2e3fc;
+}
+
+.gsf-fixed-tab.gsf-active {
+  background-color: #e8f0fe;
+  border-color: #1a73e8;
+  color: #1a73e8;
+}
+
+.gsf-fixed-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.gsf-divider {
+  width: 1px;
+  height: 24px;
+  background-color: #dadce0;
+  flex-shrink: 0;
+  margin: 0 4px;
+}
+
+/* ==========================================================================
+   PÍLDORAS DE CARPETAS (ESTILO MATERIAL / WORKSPACE)
+   ========================================================================== */
+
+.gsf-folders-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.gsf-folder-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px 0 14px;
+  border-radius: 999px;
+  border: 1px solid #dadce0;
+  background-color: #ffffff;
+  color: #202124;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.25px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.gsf-folder-pill:hover {
+  background-color: #f8f9fa;
+  border-color: #bdc1c6;
+  box-shadow: 0 1px 3px rgba(60, 64, 67, 0.12);
+}
+
+.gsf-folder-pill.gsf-has-active {
+  border-color: #aecbfa;
+  background-color: #f4f8fe;
+}
+
+.gsf-folder-pill.gsf-open {
+  border-color: #1a73e8;
+  background-color: #e8f0fe;
+  color: #1a73e8;
+  box-shadow: 0 1px 4px rgba(26, 115, 232, 0.22);
+}
+
+.gsf-folder-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.gsf-folder-title {
+  line-height: 1;
+}
+
+.gsf-folder-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background-color: #f1f3f4;
+  color: #5f6368;
+  font-size: 11.5px;
+  font-weight: 500;
+  box-sizing: border-box;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.gsf-folder-pill.gsf-open .gsf-folder-badge {
+  background-color: #1a73e8;
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   CONTROLES DERECHOS (+ PUNTEADO, OJO, CONTRAER <)
+   ========================================================================== */
+
+.gsf-actions-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-left: 8px;
+  border-left: 1px solid #f1f3f4;
+}
+
+.gsf-icon-btn,
+.gsf-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.gsf-icon-btn:hover,
+.gsf-collapse-btn:hover {
+  background-color: #f1f3f4;
+}
+
+.gsf-icon-btn-active {
+  background-color: #e8f0fe;
+}
+
+.gsf-icon-btn svg,
+.gsf-collapse-btn svg {
+  width: 19px;
+  height: 19px;
+}
+
+.gsf-add-folder-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px dashed #bdc1c6;
+  background-color: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.gsf-add-folder-btn:hover {
+  border-color: #1a73e8;
+  background-color: #f8f9fa;
+  transform: scale(1.04);
+}
+
+.gsf-add-folder-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ==========================================================================
+   POPOVER DESPLEGABLE CON ANIMACIÓN FLUIDA
+   ========================================================================== */
+
+#gsf-folder-popover {
+  position: fixed;
+  max-width: 300px;
+  max-height: 340px;
+  background-color: #ffffff;
+  border: 1px solid #dadce0;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(60, 64, 67, 0.2);
+  display: flex;
+  flex-direction: column;
+  z-index: 9999;
+  font-family: "Roboto", "Google Sans", Arial, sans-serif;
+  overflow: hidden;
+  transform-origin: bottom left;
+  transition: opacity 0.18s cubic-bezier(0.2, 0, 0, 1), transform 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+
+#gsf-folder-popover.gsf-popover-hidden {
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+#gsf-folder-popover.gsf-popover-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.gsf-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid #f1f3f4;
+  background-color: #f8f9fa;
+}
+
+.gsf-popover-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gsf-popover-folder-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.gsf-popover-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #202124;
+  letter-spacing: 0.3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gsf-popover-custom-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gsf-mini-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.gsf-mini-action:hover {
+  background-color: #e8eaed;
+}
+
+.gsf-mini-danger:hover {
+  background-color: #fce8e6;
+}
+
+.gsf-mini-action svg {
+  width: 15px;
+  height: 15px;
+}
+
+.gsf-popover-list {
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gsf-popover-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #3c4043;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.gsf-popover-item:hover {
+  background-color: #f1f3f4;
+}
+
+.gsf-popover-item.gsf-active {
+  background-color: #e8f0fe;
+  color: #1a73e8;
+  font-weight: 600;
+}
+
+.gsf-item-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gsf-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gsf-popover-empty {
+  padding: 16px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #80868b;
+}
+
+/* ==========================================================================
+   MODAL DE CARPETA PERSONALIZADA
+   ========================================================================== */
+
+#gsf-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(32, 33, 36, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  font-family: "Roboto", "Google Sans", Arial, sans-serif;
+  transition: opacity 0.18s ease;
+}
+
+#gsf-modal-backdrop.gsf-modal-hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+#gsf-modal-backdrop.gsf-modal-visible {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.gsf-modal-dialog {
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 12px 32px rgba(60, 64, 67, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gsf-modal-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #202124;
+}
+
+.gsf-field-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #5f6368;
+  margin-bottom: -6px;
+}
+
+.gsf-text-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: #202124;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.gsf-text-input:focus {
+  border-color: #1a73e8;
+}
+
+.gsf-text-input.gsf-input-error {
+  border-color: #d93025;
+}
+
+.gsf-color-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gsf-color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.gsf-color-swatch:hover {
+  transform: scale(1.1);
+}
+
+.gsf-color-swatch.gsf-selected {
+  border-color: #202124;
+  box-shadow: 0 0 0 2px #ffffff inset;
+}
+
+.gsf-checkbox-list {
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid #e0e3e7;
+  border-radius: 8px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.gsf-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #3c4043;
+  cursor: pointer;
+}
+
+.gsf-checkbox-row:hover {
+  background-color: #f8f9fa;
+}
+
+.gsf-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.gsf-btn {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: background-color 0.15s ease;
+}
+
+.gsf-btn-secondary {
+  background-color: #f1f3f4;
+  color: #3c4043;
+}
+
+.gsf-btn-secondary:hover {
+  background-color: #e8eaed;
+}
+
+.gsf-btn-primary {
+  background-color: #1a73e8;
+  color: #ffffff;
+}
+
+.gsf-btn-primary:hover {
+  background-color: #1765cc;
+}
+
+
+/* ==========================================================================
+   MENÚ CONTEXTUAL NATIVO ("AGREGAR A CARPETA") Y SUBMENÚ
+   ========================================================================== */
+
+.gsf-native-menu-content {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gsf-native-menu-arrow {
+  font-size: 12px;
+  color: #5f6368;
+}
+
+#gsf-context-submenu {
+  position: fixed;
+  min-width: 210px;
+  max-width: 280px;
+  max-height: 300px;
+  overflow-y: auto;
+  background-color: #ffffff;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  padding: 6px 0;
+  box-shadow: 0 4px 16px rgba(60, 64, 67, 0.24);
+  z-index: 10002;
+  font-family: "Roboto", "Google Sans", Arial, sans-serif;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+#gsf-context-submenu.gsf-submenu-hidden {
+  opacity: 0;
+  transform: translateX(-4px);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+#gsf-context-submenu.gsf-submenu-visible {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.gsf-submenu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 14px;
+  border: none;
+  background: transparent;
+  color: #202124;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: background-color 0.12s ease;
+}
+
+.gsf-submenu-item:hover {
+  background-color: #f1f3f4;
+}
+
+.gsf-submenu-selected {
+  background-color: #e8f0fe;
+  color: #1a73e8;
+  font-weight: 500;
+}
+
+.gsf-submenu-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.gsf-submenu-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gsf-submenu-check {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.gsf-submenu-sep {
+  height: 1px;
+  background-color: #e8eaed;
+  margin: 4px 0;
+}
+
+.gsf-submenu-new {
+  color: #1a73e8;
+  font-weight: 500;
+}
+
+.gsf-submenu-remove {
+  color: #d93025;
+}
