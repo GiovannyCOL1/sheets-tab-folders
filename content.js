@@ -345,7 +345,7 @@
       dragFolderId = folder.id;
       element.classList.add("gsf-dragging");
       event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("text/plain", folder.id);
+      event.dataTransfer.setData("application/x-gsf-folder", folder.id);
     });
     element.addEventListener("dragover", event => {
       const mode = dropMode(event);
@@ -357,7 +357,7 @@
       element.classList.add(`gsf-drop-${mode}`);
     });
     element.addEventListener("dragleave", event => {
-      if (!element.contains(event.relatedTarget)) element.classList.remove("gsf-drop-before", "gsf-drop-after", "gsf-drop-inside");
+      if (!(event.relatedTarget instanceof Node) || !element.contains(event.relatedTarget)) element.classList.remove("gsf-drop-before", "gsf-drop-after", "gsf-drop-inside");
     });
     element.addEventListener("drop", event => {
       const mode = dropMode(event);
@@ -800,6 +800,9 @@
 
   function openPopoverForFolder(folder, anchorEl) {
     ensureUIContainers();
+    const previousList = popoverEl.querySelector(".gsf-popover-list");
+    const previousTop = popoverEl.dataset.folderId === folder.id ? previousList?.scrollTop || 0 : 0;
+    popoverEl.dataset.folderId = folder.id;
     popoverEl.innerHTML = "";
 
     const header = document.createElement("div");
@@ -854,6 +857,7 @@
 
     appendFolderContents(list, folder);
     popoverEl.appendChild(list);
+    list.scrollTop = previousTop;
 
     popoverEl.classList.remove("gsf-popover-hidden");
     popoverEl.classList.add("gsf-popover-visible");
@@ -965,6 +969,7 @@
     const rect = anchorEl.getBoundingClientRect();
     const viewportMargin = 12;
     const availableWidth = Math.max(0, window.innerWidth - viewportMargin * 2);
+    popoverEl.style.maxHeight = `${Math.max(0, Math.min(340, rect.top - 20))}px`;
     popoverEl.style.maxWidth = `${Math.min(300, availableWidth)}px`;
     popoverEl.style.minWidth = `${Math.min(Math.max(220, rect.width), availableWidth)}px`;
 
@@ -1461,6 +1466,12 @@
 
   function attachGlobalListeners() {
     document.addEventListener("contextmenu", captureTabFromEvent, true);
+    document.addEventListener("drop", event => {
+      if (dragFolderId && !event.target.closest(".gsf-folder-pill, .gsf-child-row")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, true);
     document.addEventListener(
       "mousedown",
       (e) => {
