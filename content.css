@@ -712,3 +712,151 @@ body.gsf-bar-expanded .grid-bottom-bar {
 .gsf-submenu-remove {
   color: #d93025;
 }
+
+/* ==========================================================================
+   ORDEN MANUAL, SUBCARPETAS Y BLOQUEO (v1.1.0)
+   ========================================================================== */
+
+.gsf-folder-pill[draggable="true"],
+.gsf-child-row[draggable="true"] .gsf-child-folder {
+  cursor: grab;
+}
+
+.gsf-folder-pill.gsf-dragging,
+.gsf-child-row.gsf-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.gsf-folder-pill.gsf-drop-before,
+.gsf-folder-pill.gsf-drop-after,
+.gsf-child-row.gsf-drop-before,
+.gsf-child-row.gsf-drop-after {
+  position: relative;
+  overflow: visible;
+}
+
+.gsf-folder-pill.gsf-drop-before::before,
+.gsf-folder-pill.gsf-drop-after::after,
+.gsf-child-row.gsf-drop-before::before,
+.gsf-child-row.gsf-drop-after::after {
+  content: "";
+  position: absolute;
+  background: #1a73e8;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.gsf-folder-pill.gsf-drop-before::before,
+.gsf-folder-pill.gsf-drop-after::after {
+  top: 1px;
+  bottom: 1px;
+  width: 3px;
+}
+.gsf-folder-pill.gsf-drop-before::before { left: 0; }
+.gsf-folder-pill.gsf-drop-after::after { right: 0; }
+
+.gsf-child-row.gsf-drop-before::before,
+.gsf-child-row.gsf-drop-after::after {
+  left: 2px;
+  right: 2px;
+  height: 3px;
+}
+.gsf-child-row.gsf-drop-before::before { top: 0; }
+.gsf-child-row.gsf-drop-after::after { bottom: 0; }
+
+.gsf-folder-pill.gsf-drop-inside,
+.gsf-child-row.gsf-drop-inside {
+  background-color: #e8f0fe;
+  outline: 2px dashed #1a73e8;
+  outline-offset: -2px;
+}
+.gsf-child-row.gsf-drop-inside .gsf-child-folder {
+  background: transparent;
+}
+
+.gsf-child-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.gsf-child-folder {
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  padding-left: 6px;
+  padding-right: 4px;
+}
+
+.gsf-child-folder .gsf-item-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.gsf-child-folder .gsf-folder-badge {
+  flex-shrink: 0;
+}
+
+.gsf-child-chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.gsf-child-chevron.gsf-child-expanded {
+  transform: rotate(90deg);
+}
+
+.gsf-child-row > .gsf-mini-action {
+  width: 22px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.gsf-child-content {
+  margin-left: 10px;
+  padding-left: 5px;
+  border-left: 1px solid #e0e3e7;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.gsf-popover-header {
+  flex-shrink: 0;
+}
+.gsf-popover-list {
+  min-height: 0;
+}
+.gsf-popover-item {
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+.gsf-parent-select {
+  flex-shrink: 0;
+}
+.gsf-modal-dialog {
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+.gsf-modal-dialog > :not(.gsf-checkbox-list) {
+  flex-shrink: 0;
+}
+.gsf-locked .gsf-add-folder-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  transform: none;
+  border-color: #bdc1c6;
+}
+.gsf-lock-btn.gsf-icon-btn-active {
+  background-color: #e8f0fe;
+}
