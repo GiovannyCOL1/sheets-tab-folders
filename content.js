@@ -634,7 +634,7 @@
       expandBtn.title = T("Mostrar barra de carpetas");
       expandBtn.appendChild(createSvgIcon("folder", "#1a73e8"));
       const text = document.createElement("span");
-      text.textContent = `Carpetas (${folders.length})`;
+      text.textContent = `${T("Carpetas")} (${folders.length})`;
       expandBtn.appendChild(text);
       expandBtn.appendChild(createSvgIcon("chevronRight", "#5f6368"));
       expandBtn.addEventListener("click", () => {
@@ -1101,7 +1101,7 @@
     const nameInput = document.createElement("input");
     nameInput.type = "text";
     nameInput.className = "gsf-text-input";
-    nameInput.placeholder = "Ej: Reportes, Pendientes, Clientes...";
+    nameInput.placeholder = T("Ej: Reportes, Pendientes, Clientes...");
     nameInput.value = isEditing ? (folderToEdit.rawName || folderToEdit.label) : "";
     dialog.appendChild(nameLabel);
     dialog.appendChild(nameInput);
@@ -1522,8 +1522,8 @@
       document.querySelector(".grid-bottom-bar") ||
       document.body;
 
-    observer = new MutationObserver(() => {
-      scheduleSync();
+    observer = new MutationObserver(records => {
+      if (records.some(record => !record.target.closest?.("#gsf-bottom-bar, #gsf-folder-popover, #gsf-modal-backdrop, #gsf-context-submenu"))) scheduleSync();
     });
 
     observer.observe(targetNode, {
@@ -1725,7 +1725,7 @@
     return pool.filter(t => terms.every(term => normalizeText(t.name + " " + (paths.get(t.name) || "")).includes(term)));
   }
   const translations = {
-    "Buscar hojas":["Search sheets","Buscar planilhas"],"Favoritos":["Favorites","Favoritos"],"Recientes":["Recent","Recentes"],"Configuración":["Settings","Configurações"],
+    "Ej: Reportes, Pendientes, Clientes...":["E.g. Reports, Pending, Clients...","Ex.: Relatórios, Pendências, Clientes..."],"Carpetas":["Folders","Pastas"],"Buscar hojas":["Search sheets","Buscar planilhas"],"Favoritos":["Favorites","Favoritos"],"Recientes":["Recent","Recentes"],"Configuración":["Settings","Configurações"],
     "Buscar en carpeta":["Search folder","Buscar na pasta"],"Sin resultados":["No results","Sem resultados"],"Cerrar":["Close","Fechar"],
     "Buscar nombre, fecha o carpeta…":["Search name, date or folder…","Buscar nome, data ou pasta…"],"Sin hojas para mostrar":["No sheets to show","Nenhuma planilha para mostrar"],
     "Organizar":["Organize","Organizar"],"Deshacer":["Undo","Desfazer"],"Rehacer":["Redo","Refazer"],"Desbloquea la barra para modificar la organización":["Unlock the bar to edit organization","Desbloqueie a barra para alterar a organização"],
