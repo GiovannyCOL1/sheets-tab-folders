@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Google Sheets Tab Folders",
-  "version": "1.1.0",
-  "description": "Organiza pestañas de Google Sheets en carpetas por fecha, subcarpetas y grupos personalizados con orden manual y bloqueo.",
+  "version": "1.4.0",
+  "description": "Organiza pestañas de Google Sheets con carpetas, búsqueda, favoritos, reglas, orden manual y copias de seguridad.",
   "permissions": [
     "storage"
   ],
