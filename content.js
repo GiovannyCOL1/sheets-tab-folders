@@ -27,6 +27,9 @@
     hideNativeGrouped: false,
     customFolders: [],
     folderOverrides: {},
+    folderOrder: [],
+    folderParents: {},
+    barLocked: false,
     lastSignature: "",
     lastContextTabName: null
   };
@@ -38,6 +41,8 @@
   let submenuHideTimer = null;
   let observer = null;
   let debounceTimer = null;
+  let dragFolderId = null;
+  const expandedFolders = new Set();
 
   /* =========================================================================
      UTILIDADES DE URL Y ALMACENAMIENTO
@@ -70,6 +75,9 @@
             saved.folderOverrides && typeof saved.folderOverrides === "object"
               ? saved.folderOverrides
               : {};
+          state.folderOrder = Array.isArray(saved.folderOrder) ? saved.folderOrder.filter(id => typeof id === "string") : [];
+          state.folderParents = saved.folderParents && typeof saved.folderParents === "object" && !Array.isArray(saved.folderParents) ? saved.folderParents : {};
+          state.barLocked = Boolean(saved.barLocked);
         }
         resolve();
       });
@@ -84,7 +92,10 @@
       barCollapsed: state.barCollapsed,
       hideNativeGrouped: state.hideNativeGrouped,
       customFolders: state.customFolders,
-      folderOverrides: state.folderOverrides
+      folderOverrides: state.folderOverrides,
+      folderOrder: state.folderOrder,
+      folderParents: state.folderParents,
+      barLocked: state.barLocked
     };
     chrome.storage.local.set({ [key]: payload });
   }
@@ -213,6 +224,18 @@
       }
     }
 
+    // Conservar carpetas mensuales sin hojas propias si alojan subcarpetas existentes.
+    const liveIds = new Set([...autoFolderMap.keys(), ...customGroups.map(f => f.id)]);
+    for (const id of liveIds) {
+      const parent = state.folderParents[id];
+      const match = typeof parent === "string" && parent.match(/^auto_(\d{4})_(0[1-9]|1[0-2])$/);
+      if (match && !liveIds.has(parent)) {
+        const year = Number(match[1]), month = Number(match[2]);
+        ensureAutoFolder(parent, year, month, `${MONTHS_ES[month - 1]} ${year}`);
+        liveIds.add(parent);
+      }
+    }
+
     const autoGroups = Array.from(autoFolderMap.values())
       .sort((a, b) => (a.year - b.year) || (a.month - b.month))
       .map((folder) => {
@@ -224,13 +247,174 @@
         return folder;
       });
 
-    return {
-      fixedTabs,
-      folders: [...autoGroups, ...customGroups]
-    };
+    const rank = new Map(state.folderOrder.map((id, index) => [id, index]));
+    const folders = [...autoGroups, ...customGroups].sort((a, b) =>
+      (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity)
+    );
+    const byId = new Map(folders.map(f => [f.id, f]));
+    // Rechazar ciclos incluso si una configuración antigua o dañada los contiene.
+    for (const folder of folders) {
+      const parent = state.folderParents[folder.id];
+      const seen = new Set([folder.id]);
+      let cursor = parent;
+      while (cursor && byId.has(cursor) && !seen.has(cursor)) {
+        seen.add(cursor);
+        cursor = state.folderParents[cursor];
+      }
+      folder.parentId = byId.has(parent) && !seen.has(cursor) ? parent : null;
+      folder.children = [];
+    }
+    const roots = [];
+    for (const folder of folders) {
+      if (folder.parentId) byId.get(folder.parentId).children.push(folder);
+      else roots.push(folder);
+    }
+    function summarize(folder) {
+      const names = new Set(folder.tabs.map(t => t.name));
+      for (const child of folder.children) {
+        for (const name of summarize(child)) names.add(name);
+        folder.hasActiveTab ||= child.hasActiveTab;
+      }
+      folder.totalTabs = names.size;
+      return names;
+    }
+    roots.forEach(summarize);
+    return { fixedTabs, folders, roots, byId };
+  }
+
+  function isValidParent(sourceId, parentId, model) {
+    if (!model.byId.has(sourceId)) return false;
+    if (parentId === null) return true;
+    if (!model.byId.has(parentId)) return false;
+    for (let cursor = parentId; cursor; cursor = model.byId.get(cursor)?.parentId) {
+      if (cursor === sourceId) return false;
+    }
+    return true;
+  }
+
+  function moveFolder(sourceId, targetId, mode) {
+    if (state.barLocked) return false;
+    const model = buildFolderModel();
+    if (!model.byId.has(sourceId) || sourceId === targetId) return false;
+    const target = model.byId.get(targetId);
+    if (mode !== "root" && !target) return false;
+    const parent = mode === "root" ? null : mode === "inside" ? targetId : target.parentId;
+    if (!isValidParent(sourceId, parent, model)) return false;
+    const ids = model.folders.map(f => f.id).filter(id => id !== sourceId);
+    let index = ids.length;
+    if (mode === "before" || mode === "after") {
+      index = ids.indexOf(targetId) + (mode === "after" ? 1 : 0);
+    } else if (mode === "inside") {
+      const children = target.children.filter(f => f.id !== sourceId);
+      index = children.length ? ids.indexOf(children[children.length - 1].id) + 1 : ids.indexOf(targetId) + 1;
+    }
+    ids.splice(index, 0, sourceId);
+    state.folderOrder = [...ids, ...state.folderOrder.filter(id => !model.byId.has(id))];
+    if (parent) state.folderParents[sourceId] = parent;
+    else delete state.folderParents[sourceId];
+    if (parent) expandedFolders.add(parent);
+    const updated = buildFolderModel();
+    if (state.openFolderId && !updated.roots.some(f => f.id === state.openFolderId)) state.openFolderId = null;
+    return true;
+  }
+
+  function clearDragIndicators() {
+    document.querySelectorAll(".gsf-drop-before, .gsf-drop-after, .gsf-drop-inside, .gsf-dragging").forEach(el => {
+      el.classList.remove("gsf-drop-before", "gsf-drop-after", "gsf-drop-inside", "gsf-dragging");
+    });
+  }
+
+  function bindFolderDrag(element, folder, vertical = false) {
+    element.draggable = !state.barLocked;
+    if (state.barLocked) return;
+    function dropMode(event) {
+      const rect = element.getBoundingClientRect();
+      const ratio = vertical ? (event.clientY - rect.top) / Math.max(1, rect.height) :
+        (event.clientX - rect.left) / Math.max(1, rect.width);
+      return ratio < 0.25 ? "before" : ratio > 0.75 ? "after" : "inside";
+    }
+    function allowed(mode) {
+      if (state.barLocked || !dragFolderId || dragFolderId === folder.id) return false;
+      const model = buildFolderModel();
+      const target = model.byId.get(folder.id);
+      return Boolean(target && isValidParent(dragFolderId, mode === "inside" ? folder.id : target.parentId, model));
+    }
+    element.addEventListener("dragstart", event => {
+      if (state.barLocked || !event.dataTransfer) { event.preventDefault(); return; }
+      event.stopPropagation();
+      dragFolderId = folder.id;
+      element.classList.add("gsf-dragging");
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", folder.id);
+    });
+    element.addEventListener("dragover", event => {
+      const mode = dropMode(event);
+      if (!allowed(mode)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      element.classList.remove("gsf-drop-before", "gsf-drop-after", "gsf-drop-inside");
+      element.classList.add(`gsf-drop-${mode}`);
+    });
+    element.addEventListener("dragleave", event => {
+      if (!element.contains(event.relatedTarget)) element.classList.remove("gsf-drop-before", "gsf-drop-after", "gsf-drop-inside");
+    });
+    element.addEventListener("drop", event => {
+      const mode = dropMode(event);
+      if (!allowed(mode)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const source = dragFolderId;
+      dragFolderId = null;
+      clearDragIndicators();
+      if (moveFolder(source, folder.id, mode)) {
+        saveState();
+        renderBar();
+      }
+    });
+    element.addEventListener("dragend", () => {
+      if (!dragFolderId) return;
+      dragFolderId = null;
+      clearDragIndicators();
+      syncAndRender(false);
+    });
+  }
+
+  function folderPath(folder, model) {
+    const labels = [folder.label];
+    for (let parent = folder.parentId; parent; parent = model.byId.get(parent)?.parentId) {
+      labels.unshift(model.byId.get(parent).label);
+    }
+    return labels.join(" / ");
+  }
+
+  function deleteCustomFolder(folder) {
+    if (state.barLocked || !folder.isCustom) return;
+    const model = buildFolderModel();
+    const current = model.byId.get(folder.id);
+    if (!current) return;
+    // Eliminar solo el contenedor; conservar sus subcarpetas y hojas.
+    for (const child of current.children) {
+      if (current.parentId) state.folderParents[child.id] = current.parentId;
+      else delete state.folderParents[child.id];
+    }
+    // También rescatar subcarpetas temporalmente ausentes.
+    for (const [id, parent] of Object.entries(state.folderParents)) {
+      if (parent !== folder.id) continue;
+      if (current.parentId) state.folderParents[id] = current.parentId;
+      else delete state.folderParents[id];
+    }
+    delete state.folderParents[folder.id];
+    state.folderOrder = state.folderOrder.filter(id => id !== folder.id);
+    state.customFolders = state.customFolders.filter(f => f.id !== folder.id);
+    expandedFolders.delete(folder.id);
+    if (state.openFolderId === folder.id) state.openFolderId = null;
+    saveState();
+    renderBar();
   }
 
   function assignTabToFolder(tabName, folderId) {
+    if (state.barLocked) return;
     state.customFolders.forEach((cf) => {
       cf.tabNames = cf.tabNames.filter((n) => n !== tabName);
     });
@@ -330,7 +514,9 @@
       sheet: "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zM7 7h10v2H7V7zm0 4h10v2H7v-2zm0 4h7v2H7v-2z",
       trash: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
       edit: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
-      check: "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"
+      check: "M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
+      lock: "M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9zm3 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z",
+      unlock: "M18 8H9V6a3 3 0 0 1 6 0h2a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"
     };
 
     path.setAttribute("d", paths[type] || paths.folder);
@@ -389,8 +575,9 @@
     ensureUIContainers();
     updateLayoutOffset();
 
-    const { fixedTabs, folders } = buildFolderModel();
+    const { fixedTabs, folders, roots } = buildFolderModel();
     applyNativeTabVisibility(folders);
+    barEl.classList.toggle("gsf-locked", state.barLocked);
 
     // Mantener la posición horizontal al reconstruir la barra.
     const previousScrollLeft = barEl.querySelector(".gsf-scroll-area")?.scrollLeft || 0;
@@ -460,13 +647,14 @@
     const foldersContainer = document.createElement("div");
     foldersContainer.className = "gsf-folders-list";
 
-    folders.forEach((folder) => {
+    roots.forEach((folder) => {
       const isOpen = state.openFolderId === folder.id;
       const pill = document.createElement("button");
       pill.type = "button";
       pill.className = "gsf-folder-pill";
       pill.dataset.folderId = folder.id;
-      pill.title = "Clic para abrir • Clic derecho para editar";
+      pill.title = state.barLocked ? "Clic para abrir • Barra bloqueada" : "Clic para abrir • Arrastra a los bordes para ordenar o al centro para anidar • Clic derecho para editar";
+      bindFolderDrag(pill, folder);
 
       if (isOpen) pill.classList.add("gsf-open");
       if (folder.hasActiveTab) pill.classList.add("gsf-has-active");
@@ -480,7 +668,7 @@
 
       const badge = document.createElement("span");
       badge.className = "gsf-folder-badge";
-      badge.textContent = String(folder.tabs.length);
+      badge.textContent = String(folder.totalTabs);
 
       pill.appendChild(folderIcon);
       pill.appendChild(titleSpan);
@@ -501,6 +689,7 @@
       pill.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (state.barLocked) return;
         closePopover(true);
         openFolderEditorModal(folder);
       });
@@ -535,12 +724,31 @@
     const addBtn = document.createElement("button");
     addBtn.type = "button";
     addBtn.className = "gsf-add-folder-btn";
-    addBtn.title = "Crear carpeta personalizada";
+    addBtn.title = state.barLocked ? "Desbloquea la barra para crear carpetas" : "Crear carpeta personalizada";
+    addBtn.disabled = state.barLocked;
     addBtn.appendChild(createSvgIcon("plus", "#5f6368"));
     addBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       closePopover(true);
       openFolderEditorModal(null);
+    });
+
+    const lockBtn = document.createElement("button");
+    lockBtn.type = "button";
+    lockBtn.className = `gsf-icon-btn gsf-lock-btn${state.barLocked ? " gsf-icon-btn-active" : ""}`;
+    lockBtn.title = state.barLocked ? "Desbloquear organización de carpetas" : "Bloquear organización de carpetas";
+    lockBtn.setAttribute("aria-label", lockBtn.title);
+    lockBtn.setAttribute("aria-pressed", String(state.barLocked));
+    lockBtn.appendChild(createSvgIcon(state.barLocked ? "lock" : "unlock", state.barLocked ? "#1a73e8" : "#5f6368"));
+    lockBtn.addEventListener("click", () => {
+      state.barLocked = !state.barLocked;
+      dragFolderId = null;
+      clearDragIndicators();
+      closeCustomFolderModal();
+      hideSubmenu();
+      document.querySelectorAll(".gsf-native-menu-sep, .gsf-native-menu-item").forEach(el => el.remove());
+      saveState();
+      renderBar();
     });
 
     const collapseBtn = document.createElement("button");
@@ -556,6 +764,7 @@
 
     actionsArea.appendChild(eyeBtn);
     actionsArea.appendChild(addBtn);
+    actionsArea.appendChild(lockBtn);
     actionsArea.appendChild(collapseBtn);
     barEl.appendChild(actionsArea);
     scrollArea.scrollLeft = previousScrollLeft;
@@ -573,7 +782,7 @@
     }, { passive: true });
 
     if (state.openFolderId) {
-      const openFolder = folders.find((f) => f.id === state.openFolderId);
+      const openFolder = roots.find((f) => f.id === state.openFolderId);
       const anchorPill = barEl.querySelector(`.gsf-folder-pill[data-folder-id="${CSS.escape(state.openFolderId)}"]`);
       if (openFolder && anchorPill) {
         openPopoverForFolder(openFolder, anchorPill);
@@ -610,6 +819,7 @@
     const customActions = document.createElement("div");
     customActions.className = "gsf-popover-custom-actions";
 
+    if (!state.barLocked) {
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "gsf-mini-action";
@@ -630,21 +840,94 @@
       delBtn.appendChild(createSvgIcon("trash", "#d93025"));
       delBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        state.customFolders = state.customFolders.filter((c) => c.id !== folder.id);
-        state.openFolderId = null;
-        saveState();
-        renderBar();
+        deleteCustomFolder(folder);
       });
       customActions.appendChild(delBtn);
     }
 
+    }
     header.appendChild(customActions);
     popoverEl.appendChild(header);
 
     const list = document.createElement("div");
     list.className = "gsf-popover-list";
 
-    if (folder.tabs.length === 0) {
+    appendFolderContents(list, folder);
+    popoverEl.appendChild(list);
+
+    popoverEl.classList.remove("gsf-popover-hidden");
+    popoverEl.classList.add("gsf-popover-visible");
+    positionFolderPopover(anchorEl);
+  }
+
+  function appendFolderContents(list, folder) {
+    for (const child of folder.children) {
+      const row = document.createElement("div");
+      row.className = "gsf-child-row";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `gsf-popover-item gsf-child-folder${child.hasActiveTab ? " gsf-active" : ""}`;
+      const open = expandedFolders.has(child.id);
+      button.setAttribute("aria-expanded", String(open));
+      button.title = state.barLocked ? "Abrir subcarpeta" : "Abrir • Arrastra para ordenar o anidar • Clic derecho para editar";
+      const icon = createSvgIcon("folder", child.color);
+      icon.classList.add("gsf-folder-icon");
+      const label = document.createElement("span");
+      label.className = "gsf-item-name";
+      label.textContent = child.label;
+      const badge = document.createElement("span");
+      badge.className = "gsf-folder-badge";
+      badge.textContent = String(child.totalTabs);
+      const chevron = createSvgIcon("chevronRight", "#5f6368");
+      chevron.classList.add("gsf-child-chevron");
+      if (open) chevron.classList.add("gsf-child-expanded");
+      button.append(icon, label, badge, chevron);
+      button.addEventListener("click", event => {
+        event.stopPropagation();
+        if (expandedFolders.has(child.id)) expandedFolders.delete(child.id);
+        else expandedFolders.add(child.id);
+        renderBar();
+      });
+      button.addEventListener("contextmenu", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!state.barLocked) openFolderEditorModal(child);
+      });
+      bindFolderDrag(row, child, true);
+      row.appendChild(button);
+      if (!state.barLocked) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "gsf-mini-action";
+        edit.title = "Editar o mover subcarpeta";
+        edit.appendChild(createSvgIcon("edit", "#5f6368"));
+        edit.addEventListener("click", event => {
+          event.stopPropagation();
+          openFolderEditorModal(child);
+        });
+        row.appendChild(edit);
+        if (child.isCustom) {
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "gsf-mini-action gsf-mini-danger";
+          remove.title = "Eliminar subcarpeta sin borrar hojas";
+          remove.appendChild(createSvgIcon("trash", "#d93025"));
+          remove.addEventListener("click", event => {
+            event.stopPropagation();
+            deleteCustomFolder(child);
+          });
+          row.appendChild(remove);
+        }
+      }
+      list.appendChild(row);
+      if (open) {
+        const nested = document.createElement("div");
+        nested.className = "gsf-child-content";
+        appendFolderContents(nested, child);
+        list.appendChild(nested);
+      }
+    }
+    if (folder.tabs.length === 0 && folder.children.length === 0) {
       const empty = document.createElement("div");
       empty.className = "gsf-popover-empty";
       empty.textContent = "Sin pestañas asignadas";
@@ -675,12 +958,6 @@
       });
     }
 
-    popoverEl.appendChild(list);
-
-    popoverEl.classList.remove("gsf-popover-hidden");
-    popoverEl.classList.add("gsf-popover-visible");
-
-    positionFolderPopover(anchorEl);
   }
 
   function positionFolderPopover(anchorEl) {
@@ -722,6 +999,7 @@
      ========================================================================= */
 
   function openFolderEditorModal(folderToEdit, preselectedTabName = null) {
+    if (state.barLocked) return;
     ensureUIContainers();
     modalEl.innerHTML = "";
 
@@ -812,6 +1090,28 @@
       dialog.appendChild(tabsBox);
     }
 
+    const model = buildFolderModel();
+    const parentLabel = document.createElement("label");
+    parentLabel.className = "gsf-field-label";
+    parentLabel.textContent = "Ubicación de la carpeta";
+    const parentSelect = document.createElement("select");
+    parentSelect.className = "gsf-text-input gsf-parent-select";
+    parentSelect.setAttribute("aria-label", "Ubicación de la carpeta");
+    const rootOption = document.createElement("option");
+    rootOption.value = "";
+    rootOption.textContent = "Barra principal (sin carpeta superior)";
+    parentSelect.appendChild(rootOption);
+    for (const candidate of model.folders) {
+      if (isEditing && !isValidParent(folderToEdit.id, candidate.id, model)) continue;
+      const option = document.createElement("option");
+      option.value = candidate.id;
+      option.textContent = folderPath(candidate, model);
+      parentSelect.appendChild(option);
+    }
+    const originalParent = isEditing ? model.byId.get(folderToEdit.id)?.parentId || "" : "";
+    parentSelect.value = originalParent;
+    dialog.append(parentLabel, parentSelect);
+
     const footer = document.createElement("div");
     footer.className = "gsf-modal-footer";
 
@@ -826,6 +1126,7 @@
     saveBtn.className = "gsf-btn gsf-btn-primary";
     saveBtn.textContent = isEditing ? "Guardar cambios" : "Crear carpeta";
     saveBtn.addEventListener("click", () => {
+      if (state.barLocked) return;
       const cleanName = nameInput.value.trim();
       if (!cleanName) {
         nameInput.focus();
@@ -833,6 +1134,10 @@
         return;
       }
 
+      const chosenParent = parentSelect.value || null;
+      const latest = buildFolderModel();
+      if (chosenParent && (!latest.byId.has(chosenParent) || (isEditing && !isValidParent(folderToEdit.id, chosenParent, latest)))) return;
+      let editedId = folderToEdit?.id;
       if (isEditing && !isCustom) {
         const prev = state.folderOverrides[folderToEdit.id] || {};
         state.folderOverrides[folderToEdit.id] = {
@@ -845,14 +1150,28 @@
         customRecord.color = selectedColor;
         customRecord.tabNames = Array.from(selectedTabNames);
       } else {
+        editedId = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         state.customFolders.push({
-          id: `custom_${Date.now()}`,
+          id: editedId,
           name: cleanName,
           color: selectedColor,
           tabNames: Array.from(selectedTabNames)
         });
       }
 
+      if (isCustom) {
+        // Cada hoja seleccionada pertenece a una sola carpeta personalizada.
+        for (const record of state.customFolders) {
+          if (record.id !== editedId) record.tabNames = record.tabNames.filter(name => !selectedTabNames.has(name));
+        }
+        for (const ov of Object.values(state.folderOverrides)) {
+          if (Array.isArray(ov.extraTabs)) ov.extraTabs = ov.extraTabs.filter(name => !selectedTabNames.has(name));
+        }
+      }
+      if (chosenParent !== (originalParent || null)) {
+        if (chosenParent) moveFolder(editedId, chosenParent, "inside");
+        else moveFolder(editedId, null, "root");
+      }
       saveState();
       closeCustomFolderModal();
       renderBar();
@@ -911,11 +1230,13 @@
   }
 
   function openFolderSubmenu(anchorItem, tabName) {
+    if (state.barLocked) return;
     ensureUIContainers();
     clearTimeout(submenuHideTimer);
     submenuEl.innerHTML = "";
 
-    const { folders } = buildFolderModel();
+    const model = buildFolderModel();
+    const { folders } = model;
     const currentFolder = folders.find((f) => f.tabs.some((t) => t.name === tabName));
 
     folders.forEach((folder) => {
@@ -929,7 +1250,7 @@
 
       const label = document.createElement("span");
       label.className = "gsf-submenu-label";
-      label.textContent = folder.label;
+      label.textContent = folderPath(folder, model);
 
       btn.appendChild(fIcon);
       btn.appendChild(label);
@@ -1015,7 +1336,7 @@
   }
 
   function injectContextMenuOption(menuEl) {
-    if (!state.lastContextTabName) return;
+    if (state.barLocked || !state.lastContextTabName) return;
 
     // Evitar duplicar o re-renderizar si ya está inyectado para esta misma pestaña
     const existing = menuEl.querySelector(".gsf-native-menu-item");
@@ -1074,6 +1395,7 @@
   }
 
   function checkAndInjectNativeMenus() {
+    if (state.barLocked) return;
     const menus = document.querySelectorAll(".goog-menu");
     menus.forEach((menu) => {
       if (isTabContextMenu(menu)) {
@@ -1087,6 +1409,7 @@
      ========================================================================= */
 
   function syncAndRender(force = false) {
+    if (dragFolderId) return;
     const scanned = scanNativeTabs();
     if (scanned.length === 0) return;
 
@@ -1123,6 +1446,7 @@
   }
 
   function captureTabFromEvent(e) {
+    if (state.barLocked) return;
     const tabEl = e.target.closest(".docs-sheet-tab");
     if (!tabEl) return;
     const nameEl = tabEl.querySelector(".docs-sheet-tab-name");
@@ -1175,7 +1499,7 @@
 
     window.addEventListener("hashchange", () => setTimeout(() => syncAndRender(true), 120));
     window.addEventListener("resize", () => {
-      if (state.openFolderId) renderBar();
+      if (state.openFolderId && !dragFolderId) renderBar();
       hideSubmenu();
     });
   }
