@@ -392,6 +392,8 @@
     const { fixedTabs, folders } = buildFolderModel();
     applyNativeTabVisibility(folders);
 
+    // Mantener la posición horizontal al reconstruir la barra.
+    const previousScrollLeft = barEl.querySelector(".gsf-scroll-area")?.scrollLeft || 0;
     barEl.innerHTML = "";
 
     if (state.barCollapsed) {
@@ -491,8 +493,8 @@
         } else {
           state.openFolderId = folder.id;
           saveState();
+          // renderBar abre el menú usando la nueva píldora conectada al DOM.
           renderBar();
-          openPopoverForFolder(folder, pill);
         }
       });
 
@@ -556,6 +558,19 @@
     actionsArea.appendChild(addBtn);
     actionsArea.appendChild(collapseBtn);
     barEl.appendChild(actionsArea);
+    scrollArea.scrollLeft = previousScrollLeft;
+    scrollArea.addEventListener("scroll", () => {
+      if (!state.openFolderId) return;
+      const anchor = barEl.querySelector(`.gsf-folder-pill[data-folder-id="${CSS.escape(state.openFolderId)}"]`);
+      if (!anchor) return;
+      const bounds = scrollArea.getBoundingClientRect();
+      const rect = anchor.getBoundingClientRect();
+      if (rect.right <= bounds.left || rect.left >= bounds.right) {
+        closePopover(true);
+      } else {
+        positionFolderPopover(anchor);
+      }
+    }, { passive: true });
 
     if (state.openFolderId) {
       const openFolder = folders.find((f) => f.id === state.openFolderId);
@@ -665,16 +680,25 @@
     popoverEl.classList.remove("gsf-popover-hidden");
     popoverEl.classList.add("gsf-popover-visible");
 
-    const rect = anchorEl.getBoundingClientRect();
-    const popWidth = Math.max(220, rect.width);
-    popoverEl.style.minWidth = `${popWidth}px`;
+    positionFolderPopover(anchorEl);
+  }
 
-    let left = rect.left;
-    const maxLeft = window.innerWidth - popoverEl.offsetWidth - 12;
-    if (left > maxLeft) left = Math.max(12, maxLeft);
+  function positionFolderPopover(anchorEl) {
+    if (!anchorEl.isConnected) return;
+    const rect = anchorEl.getBoundingClientRect();
+    const viewportMargin = 12;
+    const availableWidth = Math.max(0, window.innerWidth - viewportMargin * 2);
+    popoverEl.style.maxWidth = `${Math.min(300, availableWidth)}px`;
+    popoverEl.style.minWidth = `${Math.min(Math.max(220, rect.width), availableWidth)}px`;
+
+    // Centrar el menú encima de la carpeta sin salir de la pantalla.
+    const centeredLeft = rect.left + (rect.width - popoverEl.offsetWidth) / 2;
+    const maxLeft = Math.max(viewportMargin, window.innerWidth - popoverEl.offsetWidth - viewportMargin);
+    const left = Math.max(viewportMargin, Math.min(centeredLeft, maxLeft));
 
     popoverEl.style.left = `${left}px`;
-    popoverEl.style.bottom = `${barEl.offsetHeight + 8}px`;
+    popoverEl.style.bottom = `${window.innerHeight - rect.top + 8}px`;
+    popoverEl.style.transformOrigin = "bottom center";
   }
 
   function closePopover(shouldSave) {
