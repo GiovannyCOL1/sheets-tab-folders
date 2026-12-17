@@ -37,6 +37,7 @@
     theme: "system",
     language: "es",
     tabIdentities: {},
+    tabRootOverrides: [],
     undoStack: [],
     redoStack: [],
     lastSignature: "",
@@ -119,7 +120,7 @@
       barLocked: state.barLocked,
       favorites: state.favorites, recent: state.recent, autoYears: state.autoYears,
       rules: state.rules, theme: state.theme, language: state.language,
-      tabIdentities: state.tabIdentities, undoStack: state.undoStack, redoStack: state.redoStack
+      tabIdentities: state.tabIdentities, tabRootOverrides: state.tabRootOverrides, undoStack: state.undoStack, redoStack: state.redoStack
     };
     chrome.storage.local.set({ [key]: payload });
   }
@@ -178,9 +179,11 @@
 
   function buildFolderModel() {
     const assignedManually = new Set();
+    const rootOverrides = new Set(state.tabRootOverrides);
 
     const customGroups = state.customFolders.map((cf) => {
-      const matchedTabs = state.tabs.filter((t) => !assignedManually.has(t.name) && cf.tabNames.includes(t.name));
+      const requested = new Set(cf.tabNames);
+      const matchedTabs = state.tabs.filter((t) => !assignedManually.has(t.name) && requested.has(t.name));
       matchedTabs.forEach((t) => assignedManually.add(t.name));
       return {
         id: cf.id,
@@ -205,6 +208,7 @@
     });
 
     const fixedTabs = [];
+    const customById = new Map(customGroups.map(f => [f.id,f]));
     const autoFolderMap = new Map();
 
     const ensureAutoFolder = (folderKey, year, month, defaultLabel) => {
@@ -229,11 +233,12 @@
 
     for (const tab of state.tabs) {
       if (assignedManually.has(tab.name)) continue;
+      if (rootOverrides.has(tab.name)) { fixedTabs.push(tab); continue; }
 
       const explicitAuto = autoExtraByTab.get(tab.name);
-      const rule = !explicitAuto && state.rules.find(rule => rule.enabled && ruleMatches(tab.name, rule) && customGroups.some(f => f.id === rule.folderId));
+      const rule = !explicitAuto && state.rules.find(rule => rule.enabled && ruleMatches(tab.name, rule) && customById.has(rule.folderId));
       if (rule) {
-        const target = customGroups.find(f => f.id === rule.folderId);
+        const target = customById.get(rule.folderId);
         target.tabs.push(tab);
         target.hasActiveTab ||= tab.isActive;
       } else if (tab.dateInfo && !explicitAuto) {
@@ -445,8 +450,11 @@
     renderBar();
   }
 
-  function assignTabToFolder(tabName, folderId, defer = false) {
+  function assignTabToFolder(tabName, folderId, defer = false, forceRoot = false) {
     if (state.barLocked) return;
+    if (folderId && !buildFolderModel().byId.has(folderId)) return;
+    state.tabRootOverrides = state.tabRootOverrides.filter(n => n !== tabName);
+    if (forceRoot && !folderId) state.tabRootOverrides.push(tabName);
     state.customFolders.forEach((cf) => {
       cf.tabNames = cf.tabNames.filter((n) => n !== tabName);
     });
@@ -840,6 +848,9 @@
 
   function openPopoverForFolder(folder, anchorEl) {
     ensureUIContainers();
+    const previousFilter = popoverEl.querySelector(".gsf-folder-search");
+    const oldQuery = popoverEl.dataset.folderId === folder.id ? previousFilter?.value || "" : "";
+    const filterFocused = previousFilter === document.activeElement;
     const previousList = popoverEl.querySelector(".gsf-popover-list");
     const previousTop = popoverEl.dataset.folderId === folder.id ? previousList?.scrollTop || 0 : 0;
     popoverEl.dataset.folderId = folder.id;
@@ -900,7 +911,7 @@
     popoverEl.appendChild(filter);
     const list = document.createElement("div");
     list.className = "gsf-popover-list";
-    filter.addEventListener("input", () => {
+    const drawFilter = () => {
       list.innerHTML = "";
       const query = normalizeText(filter.value);
       if (!query) appendFolderContents(list, folder);
@@ -910,9 +921,12 @@
         for (const tab of matches) list.appendChild(makeSearchRow(tab, model));
         if (!matches.length) list.appendChild(makeText("div", T("Sin resultados"), "gsf-popover-empty"));
       }
-    });
-    appendFolderContents(list, folder);
+    };
+    filter.addEventListener("input", drawFilter);
+    filter.value = oldQuery;
+    drawFilter();
     popoverEl.appendChild(list);
+    if (filterFocused) filter.focus();
     list.scrollTop = previousTop;
 
     popoverEl.classList.remove("gsf-popover-hidden");
@@ -1041,6 +1055,7 @@
 
   function closePopover(shouldSave) {
     if (popoverEl) {
+      popoverEl.dataset.folderId = "";
       popoverEl.classList.remove("gsf-popover-visible");
       popoverEl.classList.add("gsf-popover-hidden");
     }
@@ -1223,6 +1238,7 @@
 
       if (isCustom) {
         // Cada hoja seleccionada pertenece a una sola carpeta personalizada.
+        state.tabRootOverrides = state.tabRootOverrides.filter(name => !selectedTabNames.has(name));
         for (const record of state.customFolders) {
           if (record.id !== editedId) record.tabNames = record.tabNames.filter(name => !selectedTabNames.has(name));
         }
@@ -1343,6 +1359,7 @@
     }
 
     const isInCustomOrExtra =
+      state.tabRootOverrides.includes(tabName) ||
       state.customFolders.some((cf) => cf.tabNames.includes(tabName)) ||
       Object.values(state.folderOverrides).some(
         (ov) => Array.isArray(ov.extraTabs) && ov.extraTabs.includes(tabName)
@@ -1480,7 +1497,7 @@
 
     reconcileSheetNames(scanned);
     const signature = JSON.stringify(scanned.map(t => [t.stableId, t.name, t.isActive]));
-    if (!force && signature === state.lastSignature) return;
+    if (!force && signature === state.lastSignature && scanned.every((t,i) => t.element === state.tabs[i]?.element)) return;
 
     state.lastSignature = signature;
     state.tabs = scanned;
@@ -1608,10 +1625,10 @@
     const folderParents = Object.fromEntries(objectEntries(v.folderParents).filter(([id,parent]) => safeId(id) && (parent === null || safeId(parent))).slice(0, 2000));
     const ids = new Set(customFolders.map(f => f.id));
     const rules = (Array.isArray(v.rules) ? v.rules : []).slice(0, 200).filter(rule => rule && typeof rule.pattern === "string" && rule.pattern.trim() && ids.has(rule.folderId) && ["contains","starts","ends","exact"].includes(rule.mode)).map(rule => ({pattern:rule.pattern.trim().slice(0,200),mode:rule.mode,folderId:rule.folderId,enabled:rule.enabled !== false}));
-    return {customFolders, folderOverrides, folderOrder:uniqueStrings(v.folderOrder).filter(safeId), folderParents, autoYears:Boolean(v.autoYears), rules};
+    return {customFolders, folderOverrides, folderOrder:uniqueStrings(v.folderOrder).filter(safeId), folderParents, autoYears:Boolean(v.autoYears), rules, tabRootOverrides:uniqueStrings(v.tabRootOverrides)};
   }
   function organizationSnapshot() {
-    return clone({customFolders:state.customFolders,folderOverrides:state.folderOverrides,folderOrder:state.folderOrder,folderParents:state.folderParents,autoYears:state.autoYears,rules:state.rules});
+    return clone({customFolders:state.customFolders,folderOverrides:state.folderOverrides,folderOrder:state.folderOrder,folderParents:state.folderParents,autoYears:state.autoYears,rules:state.rules,tabRootOverrides:state.tabRootOverrides});
   }
   function restoreAdvanced(saved) {
     Object.assign(state, sanitizeOrganization(saved));
@@ -1658,8 +1675,10 @@
       for (const o of Object.values(state.folderOverrides)) if (Array.isArray(o.extraTabs)) o.extraTabs = rewrite(o.extraTabs);
       state.favorites = rewrite(state.favorites);
       state.recent = rewrite(state.recent);
+      state.tabRootOverrides = rewrite(state.tabRootOverrides);
       // Conservar referencias a hojas renombradas también en el historial.
       for (const snapshot of [...state.undoStack,...state.redoStack]) {
+        snapshot.tabRootOverrides = rewrite(snapshot.tabRootOverrides || []);
         for (const f of snapshot.customFolders || []) f.tabNames = rewrite(f.tabNames || []);
         for (const o of Object.values(snapshot.folderOverrides || {})) if (Array.isArray(o.extraTabs)) o.extraTabs = rewrite(o.extraTabs);
       }
@@ -1839,7 +1858,7 @@
       const selected=new Set(ids);
       const top=ids.filter(id=>{for(let p=latest.byId.get(id)?.parentId;p;p=latest.byId.get(p)?.parentId)if(selected.has(p))return false;return true;});
       for(const id of top)moveFolder(id,target,target?"inside":"root");
-      for(const name of names)assignTabToFolder(name,target,true);
+      for(const name of names)assignTabToFolder(name,target,true,!target);
       saveState();renderBar();openAdvanced("organize");
     },"gsf-btn gsf-btn-primary");
     body.append(makeText("p",T("Selecciona carpetas y hojas"),"gsf-help"),input,selectAll,list,destination,move,msg);
