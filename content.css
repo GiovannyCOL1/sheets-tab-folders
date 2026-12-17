@@ -860,3 +860,101 @@ body.gsf-bar-expanded .grid-bottom-bar {
 .gsf-lock-btn.gsf-icon-btn-active {
   background-color: #e8f0fe;
 }
+
+
+/* PRODUCTIVITY SUITE — v1.2.0 */
+.gsf-actions-area { gap: 3px; padding-left: 5px; }
+.gsf-tool-btn { flex-shrink: 0; }
+.gsf-tool-btn:disabled, .gsf-advanced button:disabled { opacity: .38; cursor: not-allowed; }
+.gsf-folder-search {
+  margin: 6px 8px 2px; width: calc(100% - 16px); height: 31px;
+  border: 1px solid #dadce0; border-radius: 8px; padding: 0 9px;
+  color: #202124; background: #fff; font: 12px Roboto, Arial, sans-serif;
+  box-sizing: border-box; flex-shrink: 0;
+}
+.gsf-folder-search:focus { border-color: #1a73e8; outline: 2px solid #d2e3fc; }
+.gsf-modal-dialog.gsf-advanced {
+  width: 620px; max-width: calc(100vw - 28px); max-height: min(76vh, 740px);
+  padding: 18px; overflow: hidden; border: 1px solid #dadce0;
+  border-radius: 16px; gap: 12px;
+}
+.gsf-advanced-head, .gsf-advanced-tabs, .gsf-advanced-actions, .gsf-setting-row, .gsf-rule-row {
+  display: flex; align-items: center; gap: 8px;
+}
+.gsf-advanced-head { justify-content: space-between; }
+.gsf-advanced-close { border: 0; background: transparent; color: #5f6368; cursor: pointer; font-size: 26px; line-height: 1; padding: 4px 8px; border-radius: 8px; }
+.gsf-advanced-tabs { overflow-x: auto; flex-shrink: 0; padding-bottom: 6px; border-bottom: 1px solid #e0e3e7; }
+.gsf-advanced-tab { border: 0; background: transparent; color: #5f6368; font: 500 12px Roboto, Arial, sans-serif; border-radius: 8px; padding: 9px 10px; white-space: nowrap; cursor: pointer; }
+.gsf-advanced-tab:hover { background: #f1f3f4; }
+.gsf-advanced-tab.gsf-selected { color: #1a73e8; background: #e8f0fe; }
+.gsf-advanced-body { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; padding: 3px; }
+.gsf-advanced-body > * { flex-shrink: 0; }
+.gsf-advanced-body h4 { color: #202124; font-size: 14px; margin: 10px 0 0; }
+.gsf-advanced-list { min-height: 60px; max-height: min(38vh, 350px); overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+.gsf-result-row { display: flex; align-items: center; min-width: 0; gap: 3px; border-radius: 8px; flex-shrink: 0; }
+.gsf-result-row:hover { background: #f1f3f4; }
+.gsf-result-open { display: flex; align-items: center; text-align: left; gap: 9px; flex: 1; min-width: 0; padding: 9px 7px; border: 0; color: #202124; background: transparent; cursor: pointer; }
+.gsf-result-open svg { width: 19px; height: 19px; flex-shrink: 0; }
+.gsf-result-text { display: flex; flex-direction: column; min-width: 0; gap: 4px; }
+.gsf-result-text strong, .gsf-result-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gsf-result-text strong { font: 500 13px Roboto, Arial, sans-serif; }
+.gsf-result-text small, .gsf-help { color: #5f6368; font: 12px/1.5 Roboto, Arial, sans-serif; margin: 0; overflow-wrap: anywhere; }
+.gsf-favorite-on svg path { fill: #f4b400 !important; }
+.gsf-advanced-actions { flex-wrap: wrap; }
+.gsf-advanced-actions button { flex: 1; white-space: normal; height: auto; min-height: 34px; padding: 7px 10px; }
+.gsf-setting-row { justify-content: space-between; font: 13px Roboto, Arial, sans-serif; color: #202124; }
+.gsf-setting-row select { width: 145px; }
+.gsf-rule-row { border: 1px solid #e0e3e7; border-radius: 8px; padding: 7px; font-size: 12px; color: #3c4043; }
+.gsf-rule-row span { flex: 1; overflow-wrap: anywhere; }
+.gsf-bulk-list { border: 1px solid #dadce0; padding: 5px; border-radius: 8px; }
+.gsf-bulk-list .gsf-checkbox-row { min-height: 28px; }
+.gsf-bulk-list span { overflow-wrap: anywhere; }
+.gsf-advanced input[type=checkbox], .gsf-modal-dialog input[type=checkbox] { accent-color: #1a73e8; }
+
+/* Dark theme — scoped exclusively to the extension */
+body.gsf-dark #gsf-bottom-bar:not(.gsf-collapsed),
+body.gsf-dark #gsf-folder-popover,
+body.gsf-dark #gsf-context-submenu,
+body.gsf-dark .gsf-modal-dialog {
+  background: #202124; border-color: #3c4043; color: #e8eaed; color-scheme: dark;
+}
+body.gsf-dark .gsf-fixed-tab, body.gsf-dark .gsf-folder-pill,
+body.gsf-dark .gsf-expand-fab, body.gsf-dark .gsf-add-folder-btn,
+body.gsf-dark .gsf-text-input, body.gsf-dark .gsf-folder-search,
+body.gsf-dark .gsf-btn-secondary {
+  background: #292a2d; border-color: #5f6368; color: #e8eaed;
+}
+body.gsf-dark .gsf-folder-badge { background: #3c4043; color: #e8eaed; }
+body.gsf-dark .gsf-popover-header { background: #292a2d; border-color: #3c4043; }
+body.gsf-dark .gsf-popover-title, body.gsf-dark .gsf-popover-item,
+body.gsf-dark .gsf-submenu-item, body.gsf-dark .gsf-modal-title,
+body.gsf-dark .gsf-field-label, body.gsf-dark .gsf-checkbox-row,
+body.gsf-dark .gsf-result-open, body.gsf-dark .gsf-advanced-body h4,
+body.gsf-dark .gsf-setting-row, body.gsf-dark .gsf-rule-row { color: #e8eaed; }
+body.gsf-dark .gsf-help, body.gsf-dark .gsf-result-text small,
+body.gsf-dark .gsf-advanced-tab, body.gsf-dark .gsf-popover-empty { color: #bdc1c6; }
+body.gsf-dark .gsf-divider { background: #5f6368; }
+body.gsf-dark .gsf-actions-area, body.gsf-dark .gsf-advanced-tabs,
+body.gsf-dark .gsf-rule-row, body.gsf-dark .gsf-bulk-list,
+body.gsf-dark .gsf-child-content { border-color: #3c4043; }
+body.gsf-dark .gsf-icon-btn:hover, body.gsf-dark .gsf-mini-action:hover,
+body.gsf-dark .gsf-result-row:hover, body.gsf-dark .gsf-checkbox-row:hover,
+body.gsf-dark .gsf-popover-item:hover, body.gsf-dark .gsf-submenu-item:hover,
+body.gsf-dark .gsf-advanced-tab:hover, body.gsf-dark .gsf-fixed-tab:hover,
+body.gsf-dark .gsf-folder-pill:hover { background: #3c4043; }
+body.gsf-dark .gsf-fixed-tab.gsf-active, body.gsf-dark .gsf-folder-pill.gsf-open,
+body.gsf-dark .gsf-folder-pill.gsf-has-active, body.gsf-dark .gsf-popover-item.gsf-active,
+body.gsf-dark .gsf-advanced-tab.gsf-selected, body.gsf-dark .gsf-icon-btn-active,
+body.gsf-dark .gsf-submenu-selected, body.gsf-dark .gsf-drop-inside {
+  background: #29466c; color: #a8c7fa; border-color: #8ab4f8;
+}
+body.gsf-dark .gsf-icon-btn svg path[fill="#5f6368"],
+body.gsf-dark .gsf-collapse-btn svg path[fill="#5f6368"],
+body.gsf-dark .gsf-mini-action svg path[fill="#5f6368"],
+body.gsf-dark .gsf-add-folder-btn svg path[fill="#5f6368"] { fill: #bdc1c6; }
+@media (max-width: 760px) {
+  .gsf-actions-area { gap: 1px; padding-left: 2px; }
+  .gsf-actions-area .gsf-icon-btn, .gsf-actions-area .gsf-collapse-btn { width: 26px; height: 28px; }
+  .gsf-actions-area .gsf-add-folder-btn { width: 28px; height: 28px; }
+  .gsf-modal-dialog.gsf-advanced { padding: 12px; }
+}
